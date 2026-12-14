@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /gate-scanner.html
+
+Sitemap: https://eventpass-team.github.io/EVENTPASS/sitemap.xml
