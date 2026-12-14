@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EventPass — Smart Event Management & Pre-Registration Portal</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="eventpass-core.js"></script>
+  <style>
+    :root {
+      --primary: #1a3a18;
+      --primary-mid: #275424;
+      --accent: #3d7a38;
+      --bg: #f4f7f4;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #d1dfd1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); }
+    header {
+      background: var(--primary); color: #fff; padding: 16px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 900; letter-spacing: 0.4px; }
+    .nav-btns button {
+      background: rgba(255,255,255,0.14); border: none; color: #fff;
+      padding: 8px 15px; border-radius: 999px; font-weight: 700; cursor: pointer; margin-left: 6px; font-size: 13px;
+    }
+    .nav-btns button.active { background: #fff; color: var(--primary); }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, var(--primary) 100%);
+      color: #fff; padding: 36px 24px; text-align: center;
+    }
+    .hero h1 { font-size: 27px; font-weight: 900; margin-bottom: 8px; max-width: 820px; margin-left: auto; margin-right: auto; }
+    .hero p { max-width: 700px; margin: 0 auto; font-size: 14px; color: #e2e8f0; }
+    .container { max-width: 1120px; margin: 26px auto; padding: 0 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(315px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; box-shadow: 0 6px 18px rgba(15,23,42,0.06); overflow: hidden;
+    }
+    .event-banner-img {
+      width: calc(100% + 40px); margin: -20px -20px 14px -20px;
+      height: 175px; object-fit: cover; display: block; border-bottom: 1px solid #e2e8f0;
+    }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+    .badge-free { background: #dcfce7; color: #166534; }
+    .badge-paid { background: #fef3c7; color: #92400e; }
+    .badge-active { background: #dcfce7; color: #15803d; }
+    .badge-locked { background: #fee2e2; color: #991b1b; }
+    .badge-consumed { background: #e2e8f0; color: #334155; }
+    .btn {
+      background: var(--primary); color: #fff; border: none; padding: 10px 16px;
+      border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 13px;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-pay {
+      background: #0284c7; color: #fff; border: none; padding: 10px 16px;
+      border-radius: 10px; font-weight: 800; cursor: pointer; font-size: 13px;
+    }
+    .btn-outline {
+      background: #fff; color: var(--primary); border: 1.5px solid var(--primary);
+      padding: 8px 14px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 13px;
+    }
+    .btn-danger { background: #dc2626; color: #fff; border: none; padding: 8px 14px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    .btn:disabled { background: #94a3b8; cursor: not-allowed; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 800; margin-bottom: 4px; color: var(--primary); }
+    .form-control { width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 13px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.62); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 18px; max-width: 500px; width: 100%; padding: 24px;
+      max-height: 92vh; overflow-y: auto;
+    }
+    .qr-box {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 16px; border: 2px dashed var(--primary); border-radius: 14px; margin: 12px 0; background: #f8fafc;
+    }
+    .pay-qr-panel {
+      background: #f0f9ff; border: 1.5px solid #38bdf8; border-radius: 14px; padding: 14px; text-align: center;
+    }
+    .feed-strip {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 16px; margin-bottom: 20px;
+    }
+    .pulse-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b;
+      margin-right: 6px; animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(1.3); }
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <i class="fa-solid fa-qrcode"></i>
+      <span id="header-brand-title">EventPass</span>
+    </div>
+    <div class="nav-btns">
+      <button id="tab-catalog" class="active" onclick="switchTab('catalog')">Events & Tickets</button>
+      <button id="tab-wallet" onclick="switchTab('wallet')">My QR Passes</button>
+      <button id="tab-account" onclick="switchTab('account')"><i class="fa-solid fa-user"></i> <span id="current-user-label">Sign In / Register</span></button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div id="org-verified-pill" class="hidden" style="margin-bottom:10px;">
+      <span style="background:rgba(255,255,255,0.16);padding:5px 14px;border-radius:999px;font-size:12px;font-weight:800;">
+        <i class="fa-solid fa-circle-check" style="color:#4ade80;"></i> Official EventPass Organizer Page • <span id="org-handle-label"></span>
+      </span>
+    </div>
+    <h1 id="hero-title">EventPass: A Web-Based Smart Event Management and Pre-Registration System Using QR Code Technology</h1>
+    <p id="hero-subtitle">Reserve slots for seminars, school assemblies, concerts, and corporate banquets. Complete automated QR Ph / E-Wallet checkout to unlock your single-use encrypted QR Pass instantly.</p>
+    <div id="hero-share-row" class="hidden" style="margin-top:14px;">
+      <button class="btn" style="background:#fff;color:#0f172a;font-size:12px;" onclick="shareCurrentStorefront()">
+        <i class="fa-solid fa-share-nodes"></i> Share This Organizer Page
+      </button>
+    </div>
+  </section>
+
+  <!-- VIEW 1: EVENT CATALOG & ORGANIZER FEED -->
+  <main id="view-catalog" class="container">
+    <div id="storefront-feed-section" class="feed-strip hidden">
+      <h3 style="font-size:15px;color:var(--primary);margin-bottom:10px;">
+        <i class="fa-solid fa-bullhorn"></i> Official Announcements & Ticket Promos
+      </h3>
+      <div id="storefront-feed-list"></div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+      <h2 id="catalog-heading" style="font-size:20px;color:var(--primary);">Upcoming Scheduled Events</h2>
+      <select id="filter-category" class="form-control" style="max-width:250px;" onchange="renderCatalog()">
+        <option value="ALL">All Event Categories</option>
+        <option value="School Event / Seminar">School Event / Seminar</option>
+        <option value="Webinar / Online Talk">Webinar / Online Talk</option>
+        <option value="Concert / Festival">Concert / Festival</option>
+        <option value="Catering / Banquet">Catering / Banquet</option>
+        <option value="Corporate Event">Corporate Event</option>
+      </select>
+    </div>
+    <div id="catalog-grid" class="grid"></div>
+  </main>
+
+  <!-- VIEW 2: ATTENDEE QR E-TICKET WALLET -->
+  <main id="view-wallet" class="container hidden">
+    <h2 style="font-size:20px;color:var(--primary);margin-bottom:6px;">My Single-Use QR Event Passes</h2>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:18px;">
+      Paid tickets unlock automatically once the payment gateway confirms receipt of your QR payment. Each QR pass enforces <strong>strict one-time gate entry</strong>.
+    </p>
+    <div id="wallet-grid" class="grid"></div>
+  </main>
+
+  <!-- VIEW 3: ATTENDEE AUTHENTICATION -->
+  <main id="view-account" class="container hidden">
+    <div id="auth-forms-grid" class="grid">
+      <div class="card">
+        <h3 style="margin-bottom:12px;color:var(--primary);"><i class="fa-solid fa-right-to-bracket"></i> Attendee Sign In</h3>
+        <form onsubmit="loginAttendee(event)" autocomplete="off">
+          <div class="form-group">
+            <label>Email Address</label>
+            <input id="login-att-email" type="email" class="form-control" autocomplete="off" required placeholder="Enter your email address" />
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input id="login-att-pass" type="password" class="form-control" autocomplete="new-password" required placeholder="Enter your password" />
+          </div>
+          <button type="submit" class="btn" style="width:100%;">Sign In to My Wallet</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:12px;color:var(--primary);"><i class="fa-solid fa-user-plus"></i> Create Attendee Account</h3>
+        <form onsubmit="registerNewAttendee(event)" autocomplete="off">
+          <div class="form-group">
+            <label>Full Name</label>
+            <input id="new-att-name" class="form-control" autocomplete="off" required placeholder="Enter your full name" />
+          </div>
+          <div class="form-group">
+            <label>Email Address</label>
+            <input id="new-att-email" type="email" class="form-control" autocomplete="off" required placeholder="Enter your email address" />
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input id="new-att-pass" type="password" class="form-control" autocomplete="new-password" required minlength="6" placeholder="Minimum 6 characters" />
+          </div>
+          <div class="form-group">
+            <label>School / Department / Organization</label>
+            <input id="new-att-org" class="form-control" autocomplete="off" required placeholder="Enter school, company, or group" />
+          </div>
+          <button type="submit" class="btn" style="width:100%;">Register & Sign In</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="logged-in-profile-card" class="card hidden" style="max-width:520px;margin:0 auto;">
+      <h3 style="color:var(--primary);margin-bottom:8px;">Verified Attendee Profile</h3>
+      <p id="profile-details" style="font-size:14px;color:var(--muted);margin-bottom:16px;"></p>
+      <button class="btn-danger" onclick="logoutAttendee()"><i class="fa-solid fa-right-from-bracket"></i> Sign Out</button>
+    </div>
+  </main>
+
+  <!-- PRE-REGISTRATION & DIRECT QR PAYMENT GATEWAY MODAL -->
+  <div id="reg-modal" class="modal-backdrop">
+    <div class="modal">
+      <img id="reg-modal-banner" src="" alt="Event Poster" class="hidden" style="width:100%;max-height:150px;object-fit:cover;border-radius:12px;margin-bottom:12px;" />
+      <h3 id="reg-modal-title" style="color:var(--primary);margin-bottom:4px;">Event Pre-Registration</h3>
+      <p id="reg-modal-sub" style="font-size:12px;color:var(--muted);margin-bottom:12px;"></p>
+      <form onsubmit="submitPreRegistration(event)" autocomplete="off">
+        <input type="hidden" id="reg-event-id" />
+        <input type="hidden" id="reg-payment-session-id" />
+        <div class="form-group"><label>Attendee Name</label><input id="reg-att-name" class="form-control" readonly /></div>
+        <div class="form-group"><label>Course/Section, Ticket Tier, or Meal Preference</label><input id="reg-custom-note" class="form-control" placeholder="e.g., BSIT 3A / VIP Tier / No Pork" required /></div>
+
+        <!-- DIRECT-TO-ORGANIZER DYNAMIC QR PAYMENT GATEWAY PANEL -->
+        <div id="reg-payment-box" class="form-group hidden pay-qr-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-size:11px;font-weight:900;color:#0369a1;letter-spacing:0.5px;">
+              <i class="fa-solid fa-shield-halved"></i> DIRECT QR PH / E-WALLET CHECKOUT
+            </span>
+            <span id="reg-pay-session-badge" style="font-size:10px;font-weight:800;background:#e0f2fe;color:#075985;padding:2px 8px;border-radius:999px;"></span>
+          </div>
+
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input id="reg-promo-input" class="form-control" placeholder="Have a Promo Code? (e.g. EARLYBIRD50)" style="text-transform:uppercase;font-size:12px;" />
+            <button type="button" class="btn" style="font-size:11px;white-space:nowrap;" onclick="applyCheckoutPromoCode()">Apply</button>
+          </div>
+          <div id="promo-feedback-msg" style="font-size:11px;text-align:left;margin-bottom:8px;font-weight:700;"></div>
+
+          <div class="form-group" style="text-align:left;margin-bottom:8px;">
+            <label style="color:#075985;">Select QR Payment Channel</label>
+            <select id="reg-payment-method" class="form-control" onchange="refreshDynamicPaymentQr()">
+              <option value="QR Ph Universal (GCash / Maya / Bank App)">QR Ph Universal (GCash / Maya / Bank App)</option>
+              <option value="GCash Merchant QR">GCash Merchant QR</option>
+              <option value="Maya Business QR">Maya Business QR</option>
+            </select>
+          </div>
+
+          <div style="background:#fff;padding:12px;border-radius:12px;border:1px solid #bae6fd;margin:8px 0;">
+            <div style="font-size:11px;color:#64748b;font-weight:700;">SCAN TO PAY DIRECTLY TO ORGANIZER</div>
+            <div id="reg-payout-amount" style="font-size:24px;font-weight:900;color:#0f172a;margin:2px 0;"></div>
+            <div style="font-size:11px;color:#0369a1;margin-bottom:8px;">
+              Direct Payout To: <strong id="reg-payout-dest"></strong>
+            </div>
+
+            <div id="dynamic-payment-qr" style="display:flex;justify-content:center;align-items:center;padding:10px;background:#fff;border:2px solid #0284c7;border-radius:12px;width:184px;height:184px;margin:0 auto;"></div>
+
+            <div id="reg-qr-payload-label" style="font-size:10px;color:#475569;margin-top:8px;font-family:monospace;"></div>
+          </div>
+
+          <div id="payment-webhook-status-box" style="background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:10px;margin-top:8px;font-size:12px;color:#92400e;">
+            <div id="payment-status-indicator">
+              <span class="pulse-dot"></span> <strong>Awaiting Payment Receipt...</strong><br>
+              <span style="font-size:11px;">Scan the QR code above using GCash, Maya, or your bank app. Your Event Pass stays locked until payment is received.</span>
+            </div>
+
+            <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #f59e0b;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+              <button type="button" id="btn-simulate-pay" class="btn-pay" style="font-size:11px;padding:6px 12px;" onclick="simulatePaymentGatewayWebhook()">
+                <i class="fa-solid fa-bolt"></i> Simulate Payment Received (Webhook)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
+          <button type="button" class="btn-outline" onclick="closeModal('reg-modal')">Cancel</button>
+          <button type="submit" id="btn-confirm-reg" class="btn">Complete & Issue QR Pass</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ATTENDANCE-GATED SPEAKER EVALUATION MODAL -->
+  <div id="eval-modal" class="modal-backdrop">
+    <div class="modal">
+      <h3 style="color:var(--primary);margin-bottom:4px;"><i class="fa-solid fa-star"></i> Seminar Speaker Evaluation</h3>
+      <p id="eval-speaker-label" style="font-size:13px;font-weight:700;color:var(--accent);margin-bottom:12px;"></p>
+      <form onsubmit="submitSpeakerEvaluation(event)">
+        <input type="hidden" id="eval-ticket-code" />
+        <div class="form-group">
+          <label>1. Mastery of the Topic (1-5)</label>
+          <select id="eval-q1" class="form-control"><option value="5">5 - Outstanding</option><option value="4">4 - Very Good</option><option value="3">3 - Satisfactory</option><option value="2">2 - Fair</option><option value="1">1 - Poor</option></select>
+        </div>
+        <div class="form-group">
+          <label>2. Clarity of Delivery & Presentation (1-5)</label>
+          <select id="eval-q2" class="form-control"><option value="5">5 - Outstanding</option><option value="4">4 - Very Good</option><option value="3">3 - Satisfactory</option><option value="2">2 - Fair</option><option value="1">1 - Poor</option></select>
+        </div>
+        <div class="form-group">
+          <label>3. Relevance & Audience Q&A Engagement (1-5)</label>
+          <select id="eval-q3" class="form-control"><option value="5">5 - Outstanding</option><option value="4">4 - Very Good</option><option value="3">3 - Satisfactory</option><option value="2">2 - Fair</option><option value="1">1 - Poor</option></select>
+        </div>
+        <div class="form-group"><label>Comments / Feedback for Speaker</label><textarea id="eval-comments" class="form-control" rows="3" required></textarea></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" class="btn-outline" onclick="closeModal('eval-modal')">Close</button>
+          <button type="submit" class="btn">Submit Evaluation & Unlock E-Certificate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- VERIFIED CERTIFICATE MODAL -->
+  <div id="cert-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:560px;text-align:center;border:6px double var(--primary);">
+      <p style="font-size:11px;letter-spacing:2px;font-weight:800;color:var(--accent);">EVENTPASS VERIFIED CREDENTIAL</p>
+      <h2 style="font-size:24px;margin:8px 0;color:var(--primary);">CERTIFICATE OF PARTICIPATION</h2>
+      <p style="font-size:13px;color:var(--muted);">This certifies that</p>
+      <h3 id="cert-name" style="font-size:22px;margin:10px 0;color:#0f172a;text-decoration:underline;"></h3>
+      <p style="font-size:13px;color:var(--muted);">has officially attended and completed</p>
+      <h4 id="cert-event" style="font-size:16px;margin:8px 0;color:var(--primary);"></h4>
+      <p id="cert-meta" style="font-size:11px;color:var(--muted);margin-top:12px;"></p>
+      <div style="margin-top:18px;display:flex;gap:8px;justify-content:center;">
+        <button class="btn" onclick="window.print()"><i class="fa-solid fa-print"></i> Print / Save PDF</button>
+        <button class="btn-outline" onclick="closeModal('cert-modal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ATTENDEE_SESSION_KEY = "eventpass_attendee_session_id";
+    let pendingEventRegistrationId = null;
+    let activeCheckoutPaid = false;
+    let activeGatewayTxnRef = "";
+    let activeFinalAmount = 0;
+    let appliedPromoCode = null;
+    let scopedOrganizerId = null;
+
+    function getScopedOrganizer(state) {
+      if (!scopedOrganizerId) return null;
+      return getOrganizerById(state, scopedOrganizerId);
+    }
+
+    function getLoggedInAttendee(state) {
+      const id = sessionStorage.getItem(ATTENDEE_SESSION_KEY);
+      if (!id) return null;
+      return state.attendees.find(a => a.id === id) || null;
+    }
+
+    function shareCurrentStorefront() {
+      const url = window.location.href.split("&event=")[0];
+      navigator.clipboard.writeText(url);
+      alert("Organizer Storefront Link copied!\n\n" + url);
+    }
+
+    function switchTab(tab) {
+      const state = loadEventPassState();
+      const user = getLoggedInAttendee(state);
+      if (tab === "wallet" && !user) {
+        alert("Please sign in or register an Attendee account to access your QR Passes.");
+        tab = "account";
+      }
+      ["catalog", "wallet", "account"].forEach(t => {
+        document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
+        document.getElementById("tab-" + t).classList.toggle("active", t === tab);
+      });
+      renderAll();
+    }
+
+    function applyWhiteLabelStorefront(state) {
+      const org = getScopedOrganizer(state);
+      if (!org) return;
+
+      const color = org.brandColor || "#1a3a18";
+      document.documentElement.style.setProperty("--primary", color);
+      document.title = `${org.organizationName} — Powered by EventPass`;
+      document.getElementById("header-brand-title").textContent = `${org.organizationName} • EventPass`;
+      document.getElementById("org-verified-pill").classList.remove("hidden");
+      document.getElementById("org-handle-label").textContent = org.socialHandle || org.id;
+      document.getElementById("hero-title").textContent = org.organizationName;
+      document.getElementById("hero-subtitle").textContent = org.tagline || "Official EventPass Storefront & Ticket Portal";
+      document.getElementById("hero-share-row").classList.remove("hidden");
+      document.getElementById("catalog-heading").textContent = `Events Hosted by ${org.organizationName}`;
+
+      const feedSection = document.getElementById("storefront-feed-section");
+      const posts = org.posts || [];
+      if (posts.length > 0) {
+        feedSection.classList.remove("hidden");
+        document.getElementById("storefront-feed-list").innerHTML = posts.map(p => `
+          <div style="padding:10px;border-bottom:1px solid #f1f5f9;">
+            <span class="badge" style="background:#dbeafe;color:#1e40af;margin-right:6px;">${escapeHtml(p.tag)}</span>
+            <small style="color:#64748b;">${escapeHtml(p.time)}</small>
+            <p style="font-size:13px;margin-top:4px;color:#0f172a;">${escapeHtml(p.content)}</p>
+          </div>
+        `).join("");
+      }
+    }
+
+    function renderAll() {
+      const state = loadEventPassState();
+      applyWhiteLabelStorefront(state);
+      const user = getLoggedInAttendee(state);
+      document.getElementById("current-user-label").textContent = user ? user.name : "Sign In / Register";
+      document.getElementById("auth-forms-grid").classList.toggle("hidden", !!user);
+      document.getElementById("logged-in-profile-card").classList.toggle("hidden", !user);
+      if (user) {
+        document.getElementById("profile-details").innerHTML = `<strong>${escapeHtml(user.name)}</strong><br>${escapeHtml(user.email)}<br>Affiliation: ${escapeHtml(user.org)}`;
+      }
+      renderCatalog();
+      if (user) renderWallet();
+    }
+
+    function loginAttendee(e) {
+      e.preventDefault();
+      const state = loadEventPassState();
+      const email = document.getElementById("login-att-email").value.trim().toLowerCase();
+      const pass = document.getElementById("login-att-pass").value;
+      const found = state.attendees.find(a => a.email.toLowerCase() === email && a.pass === pass);
+      if (!found) {
+        alert("Invalid email or password.");
+        return;
+      }
+      sessionStorage.setItem(ATTENDEE_SESSION_KEY, found.id);
+      e.target.reset();
+      if (pendingEventRegistrationId) {
+        const evId = pendingEventRegistrationId;
+        pendingEventRegistrationId = null;
+        switchTab("catalog");
+        openRegModal(evId);
+      } else {
+        switchTab("wallet");
+      }
+    }
+
+    function registerNewAttendee(e) {
+      e.preventDefault();
+      const state = loadEventPassState();
+      const email = document.getElementById("new-att-email").value.trim();
+      if (state.attendees.some(a => a.email.toLowerCase() === email.toLowerCase())) {
+        alert("An account with this email already exists. Please sign in.");
+        return;
+      }
+      const newAtt = {
+        id: "ATT-" + Math.floor(100 + Math.random() * 900),
+        name: document.getElementById("new-att-name").value.trim(),
+        email,
+        pass: document.getElementById("new-att-pass").value,
+        org: document.getElementById("new-att-org").value.trim()
+      };
+      state.attendees.push(newAtt);
+      appendAuditLog(state, newAtt.name, "Created new Attendee account.");
+      saveEventPassState(state);
+      sessionStorage.setItem(ATTENDEE_SESSION_KEY, newAtt.id);
+      e.target.reset();
+      if (pendingEventRegistrationId) {
+        const evId = pendingEventRegistrationId;
+        pendingEventRegistrationId = null;
+        switchTab("catalog");
+        openRegModal(evId);
+      } else {
+        switchTab("catalog");
+      }
+    }
+
+    function logoutAttendee() {
+      sessionStorage.removeItem(ATTENDEE_SESSION_KEY);
+      switchTab("catalog");
+    }
+
+    function renderCatalog() {
+      const state = loadEventPassState();
+      const user = getLoggedInAttendee(state);
+      const filter = document.getElementById("filter-category").value;
+      const grid = document.getElementById("catalog-grid");
+
+      const filtered = state.events.filter(ev => {
+        const matchOrg = !scopedOrganizerId || ev.organizerId === scopedOrganizerId;
+        const matchCat = filter === "ALL" || ev.category === filter;
+        return matchOrg && matchCat;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="card"><p style="color:#64748b;">No events currently listed on this page.</p></div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(ev => {
+        const activeRegs = state.registrations.filter(r => r.eventId === ev.id && r.qrState !== "REVOKED");
+        const remaining = Math.max(0, ev.capacity - activeRegs.length);
+        const alreadyReg = user && activeRegs.some(r => r.attendeeId === user.id);
+        const isClosed = ev.status === "CLOSED";
+        const bannerHtml = ev.imageUrl
+          ? `<img src="${escapeHtml(ev.imageUrl)}" alt="${escapeHtml(ev.title)}" class="event-banner-img" />`
+          : "";
+
+        return `
+          <div class="card">
+            ${bannerHtml}
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
+              <span class="badge badge-active">${escapeHtml(ev.category)}</span>
+              <span class="badge ${ev.isPaid ? "badge-paid" : "badge-free"}">
+                ${ev.isPaid ? "TICKET ₱" + Number(ev.price).toLocaleString() : "FREE ENTRY"}
+              </span>
+            </div>
+            <h3 style="font-size:17px;margin-bottom:4px;color:var(--primary);">${escapeHtml(ev.title)}</h3>
+            <p style="font-size:11px;color:#64748b;margin-bottom:8px;">Hosted by <strong>${escapeHtml(ev.organizerName)}</strong></p>
+            <p style="font-size:12px;color:var(--muted);margin-bottom:4px;"><i class="fa-regular fa-calendar"></i> ${escapeHtml(ev.date)}</p>
+            <p style="font-size:12px;color:var(--muted);margin-bottom:6px;"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(ev.venue)}</p>
+            <p style="font-size:11px;color:#0369a1;font-weight:700;margin-bottom:8px;"><i class="fa-solid fa-users"></i> ${activeRegs.length} attendees registered</p>
+            ${isSeminarEvent(ev) && ev.speakerName ? `<p style="font-size:12px;background:#eef5ee;padding:6px 8px;border-radius:8px;margin-bottom:10px;"><strong>Speaker:</strong> ${escapeHtml(ev.speakerName)}</p>` : ""}
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;">
+              <span style="font-size:12px;font-weight:800;color:${remaining > 0 && !isClosed ? "#15803d" : "#dc2626"};">
+                ${isClosed ? "Ticket Sales Closed" : remaining + " tickets left"}
+              </span>
+              ${
+                alreadyReg
+                  ? `<button class="btn-outline" onclick="switchTab('wallet')">View QR Pass</button>`
+                  : isClosed
+                  ? `<button class="btn" disabled>Closed</button>`
+                  : remaining === 0
+                  ? `<button class="btn" disabled>Sold Out</button>`
+                  : `<button class="btn" onclick="openRegModal('${ev.id}')">${ev.isPaid ? "Buy Ticket via QR" : "Get Free Pass"}</button>`
+              }
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openRegModal(eventId) {
+      const state = loadEventPassState();
+      const user = getLoggedInAttendee(state);
+      if (!user) {
+        pendingEventRegistrationId = eventId;
+        alert("Please sign in or create an Attendee account first to get your ticket.");
+        switchTab("account");
+        return;
+      }
+      const ev = getEventById(state, eventId);
+      if (!ev || ev.status === "CLOSED") return;
+
+      const activeRegs = state.registrations.filter(r => r.eventId === ev.id && r.qrState !== "REVOKED");
+      if (activeRegs.some(r => r.attendeeId === user.id)) {
+        alert("You already have a ticket for this event.");
+        switchTab("wallet");
+        return;
+      }
+      if (activeRegs.length >= ev.capacity) {
+        alert("Sorry, tickets for this event are sold out.");
+        renderCatalog();
+        return;
+      }
+
+      activeCheckoutPaid = false;
+      appliedPromoCode = null;
+      activeFinalAmount = ev.isPaid ? Number(ev.price) : 0;
+      const sessionId = "PAY-2026-" + Math.floor(100000 + Math.random() * 900000);
+      activeGatewayTxnRef = "QRPH-" + Math.floor(10000000 + Math.random() * 90000000);
+
+      const modalBanner = document.getElementById("reg-modal-banner");
+      if (ev.imageUrl) {
+        modalBanner.src = ev.imageUrl;
+        modalBanner.classList.remove("hidden");
+      } else {
+        modalBanner.src = "";
+        modalBanner.classList.add("hidden");
+      }
+
+      document.getElementById("reg-event-id").value = ev.id;
+      document.getElementById("reg-payment-session-id").value = sessionId;
+      document.getElementById("reg-modal-title").textContent = ev.title;
+      document.getElementById("reg-modal-sub").textContent = `${ev.date} • ${ev.venue} (Hosted by ${ev.organizerName})`;
+      document.getElementById("reg-att-name").value = user.name;
+      document.getElementById("reg-custom-note").value = "";
+      document.getElementById("reg-promo-input").value = "";
+      document.getElementById("promo-feedback-msg").textContent = "";
+
+      const payBox = document.getElementById("reg-payment-box");
+      const confirmBtn = document.getElementById("btn-confirm-reg");
+
+      if (ev.isPaid) {
+        payBox.classList.remove("hidden");
+        document.getElementById("reg-pay-session-badge").textContent = sessionId;
+        document.getElementById("reg-payout-dest").textContent = ev.payoutDestination || ev.organizerName;
+        document.getElementById("reg-payout-amount").textContent = "₱" + activeFinalAmount.toLocaleString("en-PH", { minimumFractionDigits: 2 });
+
+        const statusBox = document.getElementById("payment-webhook-status-box");
+        statusBox.style.background = "#fef3c7";
+        statusBox.style.borderColor = "#f59e0b";
+        statusBox.style.color = "#92400e";
+        document.getElementById("payment-status-indicator").innerHTML = `
+          <span class="pulse-dot"></span> <strong>Awaiting Payment Receipt...</strong><br>
+          <span style="font-size:11px;">Scan the QR code above using GCash, Maya, or your bank app. Your Event Pass stays locked until payment is received.</span>
+        `;
+        document.getElementById("btn-simulate-pay").disabled = false;
+        document.getElementById("btn-simulate-pay").innerHTML = `<i class="fa-solid fa-bolt"></i> Simulate Payment Received (Webhook)`;
+
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "Awaiting QR Payment...";
+        refreshDynamicPaymentQr();
+      } else {
+        payBox.classList.add("hidden");
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Confirm Free Event Pass";
+      }
+      document.getElementById("reg-modal").classList.add("open");
+    }
+
+    function applyCheckoutPromoCode() {
+      const state = loadEventPassState();
+      const eventId = document.getElementById("reg-event-id").value;
+      const ev = getEventById(state, eventId);
+      if (!ev || !ev.isPaid) return;
+
+      const entered = document.getElementById("reg-promo-input").value.trim().toUpperCase();
+      const promo = (state.promoCodes || []).find(p => p.organizerId === ev.organizerId && p.code === entered);
+      const feedback = document.getElementById("promo-feedback-msg");
+
+      if (!promo) {
+        feedback.style.color = "#dc2626";
+        feedback.textContent = "Invalid promo code for this organizer.";
+        return;
+      }
+
+      appliedPromoCode = promo.code;
+      activeFinalAmount = Math.max(0, Number(ev.price) - Number(promo.discountAmount));
+      document.getElementById("reg-payout-amount").textContent = "₱" + activeFinalAmount.toLocaleString("en-PH", { minimumFractionDigits: 2 });
+      feedback.style.color = "#15803d";
+      feedback.textContent = `Promo ${promo.code} applied! (-₱${Number(promo.discountAmount).toLocaleString()} discount)`;
+      refreshDynamicPaymentQr();
+    }
+
+    function refreshDynamicPaymentQr() {
+      const state = loadEventPassState();
+      const eventId = document.getElementById("reg-event-id").value;
+      const ev = getEventById(state, eventId);
+      if (!ev || !ev.isPaid) return;
+
+      const sessionId = document.getElementById("reg-payment-session-id").value;
+      const channel = document.getElementById("reg-payment-method").value;
+      const qrContainer = document.getElementById("dynamic-payment-qr");
+      qrContainer.innerHTML = "";
+
+      const qrPayload = buildDynamicPaymentQrPayload({
+        sessionId,
+        gatewayRef: activeGatewayTxnRef,
+        channel,
+        amount: activeFinalAmount,
+        currency: "PHP",
+        merchant: ev.payoutDestination || ev.organizerName,
+        eventId: ev.id,
+        eventTitle: ev.title
+      });
+
+      new QRCode(qrContainer, {
+        text: qrPayload,
+        width: 160,
+        height: 160,
+        colorDark: "#0f172a",
+        colorLight: "#ffffff"
+      });
+
+      document.getElementById("reg-qr-payload-label").textContent =
+        `Ref: ${activeGatewayTxnRef} • Direct Amount: ₱${activeFinalAmount.toLocaleString()}`;
+    }
+
+    function simulatePaymentGatewayWebhook() {
+      if (activeCheckoutPaid) return;
+      activeCheckoutPaid = true;
+
+      const statusBox = document.getElementById("payment-webhook-status-box");
+      statusBox.style.background = "#dcfce7";
+      statusBox.style.borderColor = "#16a34a";
+      statusBox.style.color = "#14532d";
+
+      document.getElementById("payment-status-indicator").innerHTML = `
+        <i class="fa-solid fa-circle-check" style="color:#16a34a;"></i>
+        <strong>PAYMENT RECEIVED & SETTLED DIRECTLY TO ORGANIZER!</strong><br>
+        <span style="font-size:11px;">Webhook confirmed (${escapeHtml(activeGatewayTxnRef)}). Official Receipt ready.</span>
+      `;
+
+      const simBtn = document.getElementById("btn-simulate-pay");
+      simBtn.disabled = true;
+      simBtn.innerHTML = `<i class="fa-solid fa-check"></i> Settled`;
+
+      const confirmBtn = document.getElementById("btn-confirm-reg");
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = "Unlock & View My Event Pass QR";
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function submitPreRegistration(e) {
+      e.preventDefault();
+      const state = loadEventPassState();
+      const user = getLoggedInAttendee(state);
+      if (!user) return;
+
+      const eventId = document.getElementById("reg-event-id").value;
+      const ev = getEventById(state, eventId);
+      if (!ev || ev.status === "CLOSED") return;
+
+      if (ev.isPaid && !activeCheckoutPaid) {
+        alert("Payment has not been received yet. Please scan the payment QR code first.");
+        return;
+      }
+
+      const activeRegs = state.registrations.filter(r => r.eventId === ev.id && r.qrState !== "REVOKED");
+      if (activeRegs.some(r => r.attendeeId === user.id) || activeRegs.length >= ev.capacity) {
+        alert("Unable to register: duplicate ticket or capacity reached.");
+        closeModal("reg-modal");
+        renderCatalog();
+        return;
+      }
+
+      const ticketCode = "EVP-2026-" + Math.floor(1000 + Math.random() * 9000);
+      const qrToken = "TKN-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+      const sessionId = document.getElementById("reg-payment-session-id").value;
+      const channel = document.getElementById("reg-payment-method").value;
+
+      const newReg = {
+        ticketCode,
+        qrToken,
+        eventId: ev.id,
+        attendeeId: user.id,
+        attendeeName: user.name,
+        attendeeEmail: user.email,
+        customNote: document.getElementById("reg-custom-note").value.trim(),
+        paymentSessionId: ev.isPaid ? sessionId : null,
+        paymentMethod: ev.isPaid ? channel : "Free Admission",
+        paymentSender: ev.isPaid ? `${user.name} (Direct QR Checkout)` : user.name,
+        paymentDestination: ev.isPaid ? (ev.payoutDestination || ev.organizerName) : "N/A (Free Event)",
+        paymentStatus: ev.isPaid ? "Paid (Webhook Verified)" : "Not Required",
+        paymentRef: ev.isPaid ? activeGatewayTxnRef : "FREE-PASS",
+        amountPaid: ev.isPaid ? activeFinalAmount : 0,
+        promoApplied: appliedPromoCode,
+        paidAt: ev.isPaid ? new Date().toLocaleString() : null,
+        qrState: "ACTIVE_UNUSED",
+        scannedAt: null,
+        scannedBy: null,
+        hasEvaluated: false
+      };
+
+      state.registrations.push(newReg);
+      appendAuditLog(
+        state,
+        ev.isPaid ? "Direct QR Payment Gateway" : user.name,
+        ev.isPaid
+          ? `Ticket sold: ₱${activeFinalAmount.toLocaleString()} settled directly to ${ev.organizerName} (${activeGatewayTxnRef}) — ${ticketCode}`
+          : `Issued free pass ${ticketCode} for "${ev.title}"`,
+        ev.organizerId
+      );
+      saveEventPassState(state);
+      closeModal("reg-modal");
+      switchTab("wallet");
+    }
+
+    function renderWallet() {
+      const state = loadEventPassState();
+      const user = getLoggedInAttendee(state);
+      if (!user) return;
+      const grid = document.getElementById("wallet-grid");
+      const myRegs = state.registrations.filter(r => r.attendeeId === user.id);
+
+      if (myRegs.length === 0) {
+        grid.innerHTML = `<div class="card"><p>No tickets yet. Browse events to get your QR Pass!</p></div>`;
+        return;
+      }
+
+      grid.innerHTML = myRegs.map(r => {
+        const ev = getEventById(state, r.eventId);
+        const seminar = isSeminarEvent(ev);
+        const isConsumed = r.qrState === "CONSUMED";
+        const isLocked = r.qrState === "LOCKED" || r.qrState === "REVOKED";
+        const paidAmt = r.amountPaid != null ? Number(r.amountPaid) : (ev && ev.isPaid ? Number(ev.price) : 0);
+        let statusBadge = `<span class="badge badge-active">ACTIVE • 1 ENTRY REMAINING</span>`;
+        if (r.qrState === "LOCKED") statusBadge = `<span class="badge badge-locked">LOCKED • AWAITING PAYMENT</span>`;
+        if (r.qrState === "REVOKED") statusBadge = `<span class="badge badge-locked">REJECTED / REVOKED</span>`;
+        if (isConsumed) statusBadge = `<span class="badge badge-consumed">CONSUMED AT ${escapeHtml(r.scannedAt)}</span>`;
+
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>${escapeHtml(r.ticketCode)}</strong>
+              ${statusBadge}
+            </div>
+            <h3 style="font-size:16px;color:var(--primary);margin-bottom:4px;">${escapeHtml(ev ? ev.title : r.eventId)}</h3>
+            <p style="font-size:12px;color:var(--muted);">${escapeHtml(ev ? ev.date + " • " + ev.venue : "")}</p>
+            <p style="font-size:12px;margin-top:4px;"><strong>Details:</strong> ${escapeHtml(r.customNote)}</p>
+            ${
+              ev && ev.isPaid
+                ? `<div style="background:#f0fdf4;border:1px solid #bbf7d0;padding:8px;border-radius:8px;margin-top:6px;font-size:11px;color:#166534;">
+                     <strong>Official Receipt:</strong> ${escapeHtml(r.paymentRef)}<br>
+                     <strong>Paid:</strong> ₱${paidAmt.toLocaleString()} directly to ${escapeHtml(r.paymentDestination)}
+                   </div>`
+                : ""
+            }
+
+            <div class="qr-box" style="opacity:${isLocked ? "0.3" : "1"};">
+              <div id="qr-${r.ticketCode}"></div>
+              <small style="font-size:11px;font-weight:800;margin-top:8px;color:${isConsumed || isLocked ? "#dc2626" : "#1a3a18"};">
+                ${
+                  r.qrState === "REVOKED"
+                    ? "TICKET REVOKED BY ORGANIZER"
+                    : r.qrState === "LOCKED"
+                    ? "Locked Until Payment Is Received"
+                    : isConsumed
+                    ? "SINGLE-USE TOKEN EXPIRED (ALREADY SCANNED)"
+                    : "Token: " + escapeHtml(r.qrToken)
+                }
+              </small>
+            </div>
+
+            ${
+              seminar
+                ? isConsumed && !r.hasEvaluated
+                  ? `<button class="btn" style="width:100%;" onclick="openEvalModal('${r.ticketCode}')"><i class="fa-solid fa-star"></i> Evaluate Seminar Speaker</button>`
+                  : r.hasEvaluated
+                  ? `<button class="btn-outline" style="width:100%;" onclick="openCertModal('${r.ticketCode}')"><i class="fa-solid fa-award"></i> View E-Certificate</button>`
+                  : `<button class="btn" style="width:100%;" disabled>Speaker Evaluation Unlocks After Gate Scan</button>`
+                : isConsumed
+                ? `<button class="btn-outline" style="width:100%;" onclick="openCertModal('${r.ticketCode}')"><i class="fa-solid fa-award"></i> View Participation Pass</button>`
+                : ""
+            }
+          </div>
+        `;
+      }).join("");
+
+      myRegs.forEach(r => {
+        const el = document.getElementById("qr-" + r.ticketCode);
+        if (el) {
+          el.innerHTML = "";
+          new QRCode(el, {
+            text: JSON.stringify({ ticketCode: r.ticketCode, qrToken: r.qrToken, eventId: r.eventId }),
+            width: 130,
+            height: 130
+          });
+        }
+      });
+    }
+
+    function openEvalModal(ticketCode) {
+      const state = loadEventPassState();
+      const reg = state.registrations.find(r => r.ticketCode === ticketCode);
+      if (!reg || reg.qrState !== "CONSUMED") return;
+      const ev = getEventById(state, reg.eventId);
+      document.getElementById("eval-ticket-code").value = ticketCode;
+      document.getElementById("eval-speaker-label").textContent = `Speaker: ${ev.speakerName || "Guest Speaker"} — "${ev.speakerTopic || ev.title}"`;
+      document.getElementById("eval-modal").classList.add("open");
+    }
+
+    function submitSpeakerEvaluation(e) {
+      e.preventDefault();
+      const state = loadEventPassState();
+      const ticketCode = document.getElementById("eval-ticket-code").value;
+      const reg = state.registrations.find(r => r.ticketCode === ticketCode);
+      if (!reg || reg.qrState !== "CONSUMED" || reg.hasEvaluated) return;
+      const ev = getEventById(state, reg.eventId);
+      const q1 = Number(document.getElementById("eval-q1").value);
+      const q2 = Number(document.getElementById("eval-q2").value);
+      const q3 = Number(document.getElementById("eval-q3").value);
+      const avg = Number(((q1 + q2 + q3) / 3).toFixed(2));
+
+      state.evaluations.push({
+        evalId: "EVAL-" + Date.now(),
+        eventId: ev.id,
+        eventTitle: ev.title,
+        speakerName: ev.speakerName || "Guest Speaker",
+        ticketCode: reg.ticketCode,
+        attendeeName: reg.attendeeName,
+        q1, q2, q3, avg,
+        comments: document.getElementById("eval-comments").value.trim()
+      });
+      reg.hasEvaluated = true;
+      appendAuditLog(state, reg.attendeeName, `Submitted Speaker Evaluation (${avg}/5.0) for ${ev.title}`, ev.organizerId);
+      saveEventPassState(state);
+      closeModal("eval-modal");
+      renderWallet();
+      openCertModal(ticketCode);
+    }
+
+    function openCertModal(ticketCode) {
+      const state = loadEventPassState();
+      const reg = state.registrations.find(r => r.ticketCode === ticketCode);
+      if (!reg || reg.qrState !== "CONSUMED") return;
+      const ev = getEventById(state, reg.eventId);
+      document.getElementById("cert-name").textContent = reg.attendeeName;
+      document.getElementById("cert-event").textContent = ev.title;
+      document.getElementById("cert-meta").textContent = `Ticket ID: ${reg.ticketCode} • Verified Gate Entry: ${reg.scannedAt} • Issued by ${ev.organizerName}`;
+      document.getElementById("cert-modal").classList.add("open");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      const orgParam = params.get("org");
+      const sharedEventId = params.get("event");
+
+      if (orgParam) {
+        scopedOrganizerId = orgParam;
+      } else if (sharedEventId) {
+        const state = loadEventPassState();
+        const ev = getEventById(state, sharedEventId);
+        if (ev) scopedOrganizerId = ev.organizerId;
+      }
+
+      renderAll();
+
+      if (sharedEventId) {
+        openRegModal(sharedEventId);
+      }
+    });
+
+    subscribeEventPassSync(() => renderAll());
+    renderAll();
+  </script>
+</body>
+</html>
